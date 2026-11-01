@@ -39,6 +39,8 @@
     "webpack": "^5.84.1"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1161.0",
+    "@aws-sdk/lib-dynamodb": "^3.1161.0",
     "@azure/msal-node": "^2.16.2",
     "@microsoft/microsoft-graph-client": "^3.0.7",
     "chance": "^1.1.11",
@@ -50,9 +52,10 @@
     "superagent": "^10.0.0",
     "telegram-format": "^2.1.0",
     "telegramify-markdown": "^1.0.3",
-    "turndown": "^7.1.2"
+    "turndown": "^7.1.2",
+    "web-push": "^3.6.7"
   },
   "engines": {
-    "node": "18.x"
+    "node": ">=22.0.0"
   }
 }
