@@ -45,7 +45,7 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Runtime & Framework Modernization (`package.json`, `serverless.yml`, `db/persist.js`)**:
   - Upgraded to **Node.js 22.x** (`arm64` Graviton2) and **Serverless Framework v4** with native `esbuild` bundling (replaced `serverless-webpack` and `webpack.config.js`).
   - Migrated `db/persist.js` from AWS SDK v2 (`aws-sdk`) to modular **AWS SDK v3** (`@aws-sdk/client-dynamodb` + `@aws-sdk/lib-dynamodb`).
-  - Updated `CLAUDE.md` and `README.md` with current architecture and commands.
+  - Updated `AGENTS.md` (consolidated from `CLAUDE.md`) and `README.md` with current architecture and commands.
 
 ### Removed
 - **Legacy Pushbullet Integration (`lib/notify.js`, `env.yml`)**:
