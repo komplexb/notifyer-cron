@@ -4,14 +4,14 @@
  * @cache {String} cache store contents
  * @onenote {String} local storage contents
  * @onenote_section_count {String} local storage contents
+ * @pushSubscriptions {String} serialized JSON array of Web Push subscriptions
  */
 
-const AWS = require('aws-sdk')
-AWS.config.update({ region: process.env.REGION })
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb')
+const { DynamoDBDocumentClient, GetCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb')
 
-const documentClient = new AWS.DynamoDB.DocumentClient({
-  apiVersion: '2012-10-08'
-})
+const client = new DynamoDBClient({ region: process.env.REGION || 'ap-southeast-2' })
+const documentClient = DynamoDBDocumentClient.from(client)
 
 /**
  * Instead of purpose written methods for each attribute, this generic wrapper
@@ -19,7 +19,7 @@ const documentClient = new AWS.DynamoDB.DocumentClient({
  * @param {*} itemName column name
  * @param {*} parse return as parsed JSON
  *
- * @returns {String|JSON} Retrieved data or an err string
+ * @returns {String|JSON} Retrieved data or null
  */
 async function getItem(itemName, parse = false) {
   const params = {
@@ -31,25 +31,29 @@ async function getItem(itemName, parse = false) {
   }
 
   try {
-    const data = await documentClient.get(params).promise()
-    
+    const data = await documentClient.send(new GetCommand(params))
+
     // Check if item exists and has the requested attribute
     if (!data.Item || data.Item[itemName] === undefined) {
       return null
     }
-    
+
     const itemValue = data.Item[itemName]
-    
+
     // Handle empty or null values
     if (itemValue === null || itemValue === undefined) {
       return null
     }
-    
-    return parse ? JSON.parse(itemValue) : itemValue
+
+    if (parse && typeof itemValue === 'string') {
+      return JSON.parse(itemValue)
+    }
+
+    return itemValue
   } catch (err) {
     console.error(`Error getting db item: '${itemName}'`)
     console.error(err)
-    throw err // Throw error for consistency with setItem
+    throw err
   }
 }
 
@@ -73,16 +77,68 @@ async function setItem(itemName, data) {
   }
 
   try {
-    const result = await documentClient.update(params).promise()
+    const result = await documentClient.send(new UpdateCommand(params))
     return result
   } catch (err) {
     console.error(`Error setting db item: '${itemName}'`)
     console.error(err)
-    throw err // Throw error instead of returning it
+    throw err
   }
+}
+
+/**
+ * Retrieve all active Web Push subscriptions for the user.
+ * @returns {Promise<Array>} Array of subscription objects
+ */
+async function getSubscriptions() {
+  const subs = await getItem('pushSubscriptions', true)
+  return Array.isArray(subs) ? subs : []
+}
+
+/**
+ * Register or update a Web Push subscription (deduplicated by endpoint).
+ * @param {Object} subscription Web Push subscription object
+ * @returns {Promise<Array>} Updated subscriptions array
+ */
+async function addSubscription(subscription) {
+  if (!subscription || !subscription.endpoint) {
+    throw new Error('Invalid push subscription: missing endpoint')
+  }
+
+  const current = await getSubscriptions()
+  const entry = {
+    ...subscription,
+    updatedAt: new Date().toISOString()
+  }
+
+  const existingIndex = current.findIndex((s) => s.endpoint === subscription.endpoint)
+  if (existingIndex >= 0) {
+    current[existingIndex] = { ...current[existingIndex], ...entry }
+  } else {
+    entry.createdAt = entry.updatedAt
+    current.push(entry)
+  }
+
+  await setItem('pushSubscriptions', JSON.stringify(current))
+  return current
+}
+
+/**
+ * Remove a Web Push subscription by endpoint (e.g. when unsubscribed or 410 Gone).
+ * @param {String} endpoint Subscription endpoint URL
+ * @returns {Promise<Array>} Remaining subscriptions array
+ */
+async function removeSubscription(endpoint) {
+  const current = await getSubscriptions()
+  const filtered = current.filter((s) => s.endpoint !== endpoint)
+  await setItem('pushSubscriptions', JSON.stringify(filtered))
+  return filtered
 }
 
 module.exports = {
   getItem,
-  setItem
+  setItem,
+  getSubscriptions,
+  addSubscription,
+  removeSubscription
 }

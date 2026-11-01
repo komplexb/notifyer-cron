@@ -1,10 +1,25 @@
-const { hasValidToken, refreshToken, deviceLogin } = require("./lib/auth");
+const {
+  hasValidToken,
+  refreshToken,
+  deviceLogin,
+  getAuthLoginUrl,
+  handleAuthCallback,
+} = require("./lib/auth");
 const { getNote } = require("./lib/onenote");
 const notify = require("./lib/notify");
 const localStorage = require("./lib/store");
 const { promises: fs } = require("fs");
 const db = require("./db/persist");
 const { snakeCase } = require("snake-case");
+
+const jsonResponse = (statusCode, bodyObj) => ({
+  statusCode,
+  headers: {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+  },
+  body: JSON.stringify(bodyObj),
+});
 
 /**
  * Lambda functions have ephemeral storage on the server in /tmp.
@@ -58,28 +73,30 @@ async function initCache(sectionHandle) {
       // OneNote data not found or corrupted, will be recreated on next auth
     }
 
-    try {
-      const count = await db.getItem(`${sectionHandle}_section_count`);
-      localStorage.setItem(`${sectionHandle}_section_count`, count);
-    } catch (error) {
-      // Section count not found, will start from 0
-    }
+    if (sectionHandle) {
+      try {
+        const count = await db.getItem(`${sectionHandle}_section_count`);
+        localStorage.setItem(`${sectionHandle}_section_count`, count);
+      } catch (error) {
+        // Section count not found, will start from 0
+      }
 
-    try {
-      const lastPage = await db.getItem(`${sectionHandle}_last_page`);
-      localStorage.setItem(`${sectionHandle}_last_page`, lastPage);
-    } catch (error) {
-      // Last page not found, will start fresh
-    }
+      try {
+        const lastPage = await db.getItem(`${sectionHandle}_last_page`);
+        localStorage.setItem(`${sectionHandle}_last_page`, lastPage);
+      } catch (error) {
+        // Last page not found, will start fresh
+      }
 
-    try {
-      const recent = (await db.getItem(`recent_${sectionHandle}`, true)) || [];
-      // Ensure recent is always an array
-      const recentArray = Array.isArray(recent) ? recent : [];
-      localStorage.setItem(`recent_${sectionHandle}`, recentArray);
-    } catch (error) {
-      // Recent data not found, will start with empty array
-      localStorage.setItem(`recent_${sectionHandle}`, []);
+      try {
+        const recent = (await db.getItem(`recent_${sectionHandle}`, true)) || [];
+        // Ensure recent is always an array
+        const recentArray = Array.isArray(recent) ? recent : [];
+        localStorage.setItem(`recent_${sectionHandle}`, recentArray);
+      } catch (error) {
+        // Recent data not found, will start with empty array
+        localStorage.setItem(`recent_${sectionHandle}`, []);
+      }
     }
   } catch (err) {
     console.error("Error initializing cache", err);
@@ -109,7 +126,7 @@ const app = async (event) => {
       if (typeof note === "undefined") {
         throw new Error("Note is undefined");
       }
-      return notify.withTelegram(note, messageSettings);
+      return notify.dispatchNote(note, messageSettings);
     })
     .catch(async (err) => {
       console.error("App: Check Logs", err);
@@ -151,6 +168,168 @@ const app = async (event) => {
   };
 };
 
+/**
+ * HTTP GET /auth/login
+ * Returns or redirects to the Microsoft Entra OAuth2 + PKCE authorization URL.
+ */
+const authLogin = async (event) => {
+  try {
+    const query = event.queryStringParameters || {};
+    const authUrl = await getAuthLoginUrl(query.redirectUri);
+
+    if (query.mode === "json") {
+      return jsonResponse(200, { authUrl });
+    }
+
+    return {
+      statusCode: 302,
+      headers: {
+        Location: authUrl,
+        "Access-Control-Allow-Origin": "*",
+      },
+      body: "",
+    };
+  } catch (err) {
+    console.error("authLogin error:", err);
+    return jsonResponse(500, { error: err.message });
+  }
+};
+
+/**
+ * HTTP GET /auth/callback
+ * Exchanges the authorization code for tokens and persists the MSAL cache to DynamoDB.
+ */
+const authCallback = async (event) => {
+  try {
+    await initCache();
+    const query = event.queryStringParameters || {};
+    if (query.error) {
+      return jsonResponse(400, {
+        error: query.error,
+        description: query.error_description,
+      });
+    }
+
+    const code = query.code;
+    if (!code) {
+      return jsonResponse(400, { error: "Missing authorization code" });
+    }
+
+    const tokenResult = await handleAuthCallback(code, query.redirectUri);
+    const accountEmail =
+      tokenResult.account && tokenResult.account.username
+        ? tokenResult.account.username
+        : "Connected";
+
+    if (query.returnTo) {
+      const separator = query.returnTo.includes("?") ? "&" : "?";
+      return {
+        statusCode: 302,
+        headers: {
+          Location: `${query.returnTo}${separator}auth=success&account=${encodeURIComponent(accountEmail)}`,
+        },
+        body: "",
+      };
+    }
+
+    return jsonResponse(200, {
+      authenticated: true,
+      account: accountEmail,
+      expiresOn: tokenResult.expiresOn,
+    });
+  } catch (err) {
+    console.error("authCallback error:", err);
+    return jsonResponse(500, { error: err.message });
+  }
+};
+
+/**
+ * HTTP GET /api/vapid-public-key
+ * Exposes the VAPID public key for the PWA pushManager.subscribe() call.
+ */
+const vapidPublicKey = async () => {
+  return jsonResponse(200, {
+    publicKey: process.env.VAPID_PUBLIC_KEY || "",
+  });
+};
+
+/**
+ * HTTP GET/POST/DELETE /api/subscriptions
+ * Manages multi-device Web Push subscriptions in DynamoDB.
+ */
+const subscriptions = async (event) => {
+  try {
+    const method =
+      (event.requestContext &&
+        event.requestContext.http &&
+        event.requestContext.http.method) ||
+      event.httpMethod ||
+      "GET";
+
+    if (method === "GET") {
+      const subs = await db.getSubscriptions();
+      return jsonResponse(200, { count: subs.length, subscriptions: subs });
+    }
+
+    const body = event.body ? JSON.parse(event.body) : {};
+
+    if (method === "POST") {
+      const updated = await db.addSubscription(body);
+      return jsonResponse(201, {
+        status: "subscribed",
+        count: updated.length,
+      });
+    }
+
+    if (method === "DELETE") {
+      const remaining = await db.removeSubscription(body.endpoint);
+      return jsonResponse(200, {
+        status: "unsubscribed",
+        count: remaining.length,
+      });
+    }
+
+    return jsonResponse(405, { error: `Method ${method} not allowed` });
+  } catch (err) {
+    console.error("subscriptions error:", err);
+    return jsonResponse(400, { error: err.message });
+  }
+};
+
+/**
+ * HTTP POST /api/test-push
+ * Sends an immediate test Web Push notification with a sample OneNote deep-link.
+ */
+const testPush = async () => {
+  try {
+    const sampleNote = {
+      title: "Notifyer V2 Connected",
+      noteLinks: {
+        oneNoteClientUrl: { href: "onenote:https://d.docs.live.net/" },
+        oneNoteWebUrl: { href: "https://www.onenote.com/notebooks" },
+      },
+      preview: {
+        previewText:
+          "Tap this notification to test launching the native Microsoft OneNote app!",
+      },
+    };
+
+    const result = await notify.sendWithPush(sampleNote, {
+      titlePrefix: "🧘🏾‍♀️ #TestReminder",
+    });
+
+    return jsonResponse(200, result);
+  } catch (err) {
+    console.error("testPush error:", err);
+    return jsonResponse(500, { error: err.message });
+  }
+};
+
 module.exports = {
   app,
+  authLogin,
+  authCallback,
+  vapidPublicKey,
+  subscriptions,
+  testPush,
 };

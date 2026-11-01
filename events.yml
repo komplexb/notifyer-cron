@@ -3,19 +3,27 @@
 #    schedule: https://docs.aws.amazon.com/AmazonCloudWatch/latest/events/ScheduledEvents.html
 dev:
   - schedule:
-      rate: rate(1 minute)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - rate(1 minute)
       input:
         onenoteSettings:
           notebookName: 'P n B'
           sectionName: 'Tek Care'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: true
           channelHandle: '@notifyer_quotes'
           disablePreview: false
           titlePrefix: '🧘🏾‍♀️ #YourWellness 💡'
 
 prod:
   - schedule:
-      rate: cron(0 7 ? * FRI *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 ? * FRI *)
       name: 'Brekkie'
       description: 'Weekly Breakfast'
       input:
@@ -23,13 +31,18 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Brekkie Ideas'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#Brekkie'
           showEditLink: true
   - schedule:
       enabled: false
-      rate: cron(0 7 ? * FRI *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 ? * FRI *)
       name: 'coles-dinner'
       description: 'Coles Dinner'
       input:
@@ -37,13 +50,18 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Coles Dinners'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#Dinner'
           showEditLink: true
   - schedule:
       enabled: false
-      rate: cron(0 7 1-7 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 1-7 * ? *)
       name: 'something-different-1'
       description: 'Something Different 1'
       input:
@@ -51,13 +69,18 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Dinners'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#Dinner'
           showEditLink: true
   - schedule:
       enabled: false
-      rate: cron(0 7 15-21 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 15-21 * ? *)
       name: 'something-different-2'
       description: 'Something Different 2'
       input:
@@ -65,12 +88,17 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Dinners'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#Dinner'
           showEditLink: true
   - schedule:
-      rate: cron(0 7 8-14 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 8-14 * ? *)
       name: 'jamaican-dish-1'
       description: 'Jamaican Dish 1'
       input:
@@ -78,13 +106,18 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Jamaican'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#JamaicanDish'
           showEditLink: true
   - schedule:
       enabled: false
-      rate: cron(0 7 22-28 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 22-28 * ? *)
       name: 'jamaican-dish-2'
       description: 'Jamaican Dish 2'
       input:
@@ -92,12 +125,17 @@ prod:
           notebookName: 'Recipes'
           sectionName: 'Jamaican'
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: false
           channelHandle: '@nyammingz'
           disablePreview: false
           titlePrefix: '#JamaicanDish'
           showEditLink: true
   - schedule:
-      rate: cron(0 7 1,15 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 1,15 * ? *)
       name: 'stay-in-touch'
       description: 'Stay In Touch'
       input:
@@ -105,11 +143,16 @@ prod:
           notebookName: '2nd Brain'
           sectionName: 'Stay In Touch'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: true
           channelHandle: '@notifyer_quotes'
           disablePreview: false
           titlePrefix: 'Next weekend, #CatchUpWith...'
   - schedule:
-      rate: cron(0 3 1/2 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 13 1/2 * ? *)
       name: 'notifyer-pcm-verses'
       description: 'PCM Verses'
       input:
@@ -118,13 +161,18 @@ prod:
           sectionName: 'PCM Verses'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: true
           channelHandle: '@notifyer_quotes'
           disablePreview: true
           titlePrefix: '🤎'
           showEditLink: false
   - schedule:
       enabled: false
-      rate: cron(0 7 7,21 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 7,21 * ? *)
       name: 'marriage-books'
       description: 'Marriage Books'
       input:
@@ -133,11 +181,16 @@ prod:
           sectionName: 'Marriage Books'
           isSequential: true
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: true
           channelHandle: '@PnBCoupleSkills'
           disablePreview: false
           titlePrefix: '#marriage-books'
   - schedule:
-      rate: cron(0 7 7,21 * ? *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 7,21 * ? *)
       name: 'CoupleSkills'
       description: 'Couple Skills'
       input:
@@ -146,12 +199,17 @@ prod:
           sectionName: 'Couple Skills'
           isSequential: true
         messageSettings:
+          sendWithTelegram: true
+          sendWithPush: true
           channelHandle: '@PnBCoupleSkills'
           disablePreview: false
           titlePrefix: '#CoupleSkills'
   - schedule:
       enabled: true
-      rate: cron(0 10 ? * FRI-SAT *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 10 ? * FRI-SAT *)
       name: 'PillowTalk'
       description: 'Pillow Talk'
       input:
@@ -159,52 +217,72 @@ prod:
           notebookName: '2nd Brain'
           sectionName: 'Sexy Time'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: false
           titlePrefix: '#PillowTalk'
   - schedule:
-      rate: cron(0 20 ? * FRI-SAT *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 20 ? * FRI-SAT *)
       name: 'notifyer-weekend-psalms'
-      description: 'Psalms | Sydney | AEDT'
+      description: 'Psalms | Sydney'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'
           sectionName: 'The Psalms'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#psalms'
   - schedule:
-      rate: cron(0 19 ? * SUN-THUR *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 19 ? * SUN-THUR *)
       name: 'notifyer-votd'
-      description: 'Verse of the Day | Sydney | AEDT'
+      description: 'Verse of the Day | Sydney'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'
           sectionName: 'Verses'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#votd'
           showEditLink: true
   - schedule:
-      rate: cron(0 19 ? * SUN-THUR *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 19 ? * SUN-THUR *)
       name: 'notifyer-pray-4-bae'
-      description: ''
+      description: 'Pray 4 Bae | Sydney'
       input:
         onenoteSettings:
           notebookName: 'P n B'
           sectionName: 'PCM Prayers'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: 'Pray 4 Bae'
           showEditLink: true
   - schedule:
       enabled: false
-      rate: cron(0 20 ? * FRI-SAT *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 20 ? * FRI-SAT *)
       name: 'notifyer-mental-health'
       description: 'Mental Health'
       input:
@@ -213,13 +291,18 @@ prod:
           sectionName: 'Mental Health'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#mental-health'
           showEditLink: true
   - schedule:
       enabled: true
-      rate: cron(0 20 ? * FRI-SAT *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 20 ? * FRI-SAT *)
       name: 'notifyer-schema-therapy'
       description: 'Schema Therapy'
       input:
@@ -228,48 +311,64 @@ prod:
           sectionName: 'Schema Therapy'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#BetterSelf'
           showEditLink: true
   - schedule:
-      rate: cron(0 7 ? * MON-FRI *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 ? * MON-FRI *)
       name: 'notifyer-mantras'
-      description: 'Mantras | Sydney | AEDT'
+      description: 'Mantras | Sydney'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'
           sectionName: 'Mantras'
           isSequential: true
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#mantras'
           showEditLink: true
   - schedule:
-      rate: cron(0 7 ? * SAT,SUN *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(0 7 ? * SAT,SUN *)
       name: 'notifyer-quotes'
-      description: 'Quotes | Sydney | AEDT'
+      description: 'Quotes | Sydney'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'
           sectionName: 'Quotes'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#qotd'
           showEditLink: true
   - schedule:
-      rate: cron(15 8 ? * SUN *)
+      method: scheduler
+      timezone: Australia/Sydney
+      rate:
+        - cron(15 8 ? * SUN *)
       name: 'notifyer-love-tips'
-      description: 'Sunday Nights | Sydney | AEDT'
+      description: 'Sunday Mornings | Sydney'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'
           sectionName: 'Love Tips'
         messageSettings:
+          sendWithPush: true
+          sendWithTelegram: false
           channelHandle: '@bb_2nd_brain'
           disablePreview: true
           titlePrefix: '#lovetips'
           showEditLink: true
-

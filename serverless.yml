@@ -5,12 +5,15 @@ frameworkVersion: '3'
 
 provider:
   name: aws
-  runtime: nodejs18.x
+  runtime: nodejs22.x
+  architecture: arm64
   memorySize: 512 # optional, in MB, default is 1024
   timeout: 300 # 5 minutes to accommodate device login flow
   stage: ${opt:stage,'dev'}
   region: ap-southeast-2
   profile: serverless
+  httpApi:
+    cors: true
   environment: ${file(env.yml):${self:provider.stage}}
   iamRoleStatements:
     - Effect: "Allow"
@@ -24,41 +27,57 @@ package:
   individually: true
   exclude:
     - .dynamodb/**
-# https://www.serverless.com/framework/docs/providers/aws/guide/resources/#aws---resources
-# resources:
-#   Resources:
-#     notifyerTable:
-#       Type: AWS::DynamoDB::Table
-#       Properties:
-#         TableName: ${self:provider.environment.DYNAMODB_TABLE}
-#         AttributeDefinitions:
-#           - AttributeName: user
-#             AttributeType: S
-#         KeySchema:
-#           - AttributeName: user
-#             KeyType: HASH
-#         ProvisionedThroughput:
-#           ReadCapacityUnits: 1
-#           WriteCapacityUnits: 1
-        # consider BillingMode: PAY_PER_REQUEST
-        # https://www.serverless.com/blog/dynamodb-on-demand-serverless
 
 plugins:
   - serverless-webpack
-  # - serverless-dynamodb-local
   - serverless-offline
 
-# https://www.serverless.com/framework/docs/providers/aws/guide/functions/
 functions:
   app:
     handler: handler.app
     events: ${file(events.yml):${self:provider.stage}}
+  authLogin:
+    handler: handler.authLogin
+    timeout: 30
+    events:
+      - httpApi:
+          path: /auth/login
+          method: get
+  authCallback:
+    handler: handler.authCallback
+    timeout: 30
+    events:
+      - httpApi:
+          path: /auth/callback
+          method: get
+  vapidPublicKey:
+    handler: handler.vapidPublicKey
+    timeout: 15
+    events:
+      - httpApi:
+          path: /api/vapid-public-key
+          method: get
+  subscriptions:
+    handler: handler.subscriptions
+    timeout: 30
+    events:
+      - httpApi:
+          path: /api/subscriptions
+          method: get
+      - httpApi:
+          path: /api/subscriptions
+          method: post
+      - httpApi:
+          path: /api/subscriptions
+          method: delete
+  testPush:
+    handler: handler.testPush
+    timeout: 30
+    events:
+      - httpApi:
+          path: /api/test-push
+          method: post
 
 custom:
   webpack:
     includeModules: false
-
-#   dynamodb:
-#   # If you only want to use DynamoDB Local in some stages, declare them here
-#     stages:
-#       - dev
