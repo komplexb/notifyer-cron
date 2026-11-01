@@ -152,7 +152,7 @@ prod:
       method: scheduler
       timezone: Australia/Sydney
       rate:
-        - cron(0 13 1/2 * ? *)
+        - cron(0 3 1/2 * ? *)
       name: 'notifyer-pcm-verses'
       description: 'PCM Verses'
       input:
@@ -360,7 +360,7 @@ prod:
       rate:
         - cron(15 8 ? * SUN *)
       name: 'notifyer-love-tips'
-      description: 'Sunday Mornings | Sydney'
+      description: 'Sunday Nights | Sydney | AEDT'
       input:
         onenoteSettings:
           notebookName: '2nd Brain'

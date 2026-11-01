@@ -175,7 +175,7 @@ const app = async (event) => {
 const authLogin = async (event) => {
   try {
     const query = event.queryStringParameters || {};
-    const authUrl = await getAuthLoginUrl(query.redirectUri);
+    const authUrl = await getAuthLoginUrl(query.redirectUri, query.returnTo);
 
     if (query.mode === "json") {
       return jsonResponse(200, { authUrl });
@@ -221,12 +221,13 @@ const authCallback = async (event) => {
         ? tokenResult.account.username
         : "Connected";
 
-    if (query.returnTo) {
-      const separator = query.returnTo.includes("?") ? "&" : "?";
+    const returnTo = query.returnTo || query.state || tokenResult.returnTo;
+    if (returnTo) {
+      const separator = returnTo.includes("?") ? "&" : "?";
       return {
         statusCode: 302,
         headers: {
-          Location: `${query.returnTo}${separator}auth=success&account=${encodeURIComponent(accountEmail)}`,
+          Location: `${returnTo}${separator}auth=success&account=${encodeURIComponent(accountEmail)}`,
         },
         body: "",
       };

@@ -57,5 +57,10 @@
   },
   "engines": {
     "node": ">=22.0.0"
+  },
+  "jest": {
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.serverless/"
+    ]
   }
 }

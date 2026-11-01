@@ -77,7 +77,8 @@ function initApp() {
   btnLogin.addEventListener('click', () => {
     const base = getApiBase()
     localStorage.setItem('notifyer_api_base', base)
-    window.location.href = `${base}/auth/login`
+    const returnTo = encodeURIComponent(window.location.origin + window.location.pathname)
+    window.location.href = `${base}/auth/login?returnTo=${returnTo}`
   })
 
   // Step 2: Subscribe to Web Push

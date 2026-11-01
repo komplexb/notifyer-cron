@@ -32,6 +32,7 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: payload.body,
+    tag: payload.tag || 'notifyer-reminder',
     icon: payload.icon || '/icons/icon-192.svg',
     badge: payload.badge || '/icons/icon-192.svg',
     data: payload.data || {},
