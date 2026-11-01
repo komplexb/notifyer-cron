@@ -9,6 +9,7 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Where We Left Off & Next Actions
 - **Status**: Phase 1 implementation and test suite complete (9 suites, 56 tests passing).
+- **Full Step-by-Step Instructions**: See **[DEPLOY.md](./DEPLOY.md)** for copy-paste AWS CLI commands, Entra setup, and E2E verification steps.
 - **Blocked on Human Setup (Before `npm run deploy`)**:
   1. Create 4 parameters in **AWS Systems Manager (SSM) Parameter Store** (`ap-southeast-2`):
      - `/notifyer-vapid-public-key` (`String`)

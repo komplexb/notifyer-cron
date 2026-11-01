@@ -5,6 +5,7 @@ A serverless personal reminder and inspiration engine that pulls notes from **Mi
 2. **Telegram Channels** — for shared channels (such as `@PnBCoupleSkills` and `@nyammingz` recipes) and admin error alerts (`@notifyer_quotes_dev`).
 
 > Looking for what changed recently or where you left off? Check **[CHANGELOG.md](./CHANGELOG.md)**.
+> Setting up on a new machine, configuring AWS SSM / Microsoft Entra, or running E2E verification? Check **[DEPLOY.md](./DEPLOY.md)**.
 
 ---
 

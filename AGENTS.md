@@ -2,11 +2,12 @@
 
 This file provides guidance to AI coding agents (Claude Code, Antigravity, Cursor, Kiro, etc.) when working in the **Notifyer V2** (`notifyer-cron`) repository.
 
-## Keeping Track of Changes (`CHANGELOG.md` & `README.md`)
+## Keeping Track of Changes (`CHANGELOG.md`, `README.md` & `DEPLOY.md`)
 
 - The project owner visits this repository infrequently.
 - **Always update `CHANGELOG.md`** whenever features, infrastructure, or configurations change, including the **"Where We Left Off & Next Actions"** block at the top so sessions can resume in seconds.
 - Keep the Mermaid architecture diagram and SSM Parameter Store reference table in `README.md` in sync with any architectural changes.
+- **Keep `DEPLOY.md` up to date** whenever new SSM parameters, provider settings (AWS / Microsoft Entra / Telegram), bootstrap steps, or E2E verification commands are added so the project can be stood up from scratch on a new machine by either the human or an agent.
 
 ## Development Commands
 
