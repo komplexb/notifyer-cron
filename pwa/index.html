@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#7c3aed" />
+  <title>Notifyer V2 — OneNote Reminders</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon-192.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --primary: #7c3aed;
+      --primary-hover: #6d28d9;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #10b981;
+      --warning: #f59e0b;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .container {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      margin-bottom: 1.5rem;
+    }
+    .header img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+    .header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    .header p {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .section {
+      border-top: 1px solid var(--border);
+      padding-top: 1.25rem;
+      margin-top: 1.25rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--muted);
+    }
+    .badge.active {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+    }
+    button {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+      margin-top: 0.5rem;
+    }
+    button.primary {
+      background-color: var(--primary);
+      color: white;
+    }
+    button.primary:hover {
+      background-color: var(--primary-hover);
+    }
+    button.secondary {
+      background-color: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .nudge-banner {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.875rem;
+      border-radius: 10px;
+      background: rgba(124, 58, 237, 0.15);
+      border: 1px solid rgba(124, 58, 237, 0.4);
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+    .nudge-banner.visible {
+      display: block;
+    }
+    .status-log {
+      margin-top: 1rem;
+      font-size: 0.825rem;
+      color: var(--muted);
+      min-height: 1.25rem;
+    }
+    .api-config {
+      margin-bottom: 1rem;
+    }
+    .api-config label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    .api-config input {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <img src="/icons/icon-192.svg" alt="Notifyer Icon" />
+      <div>
+        <h1>Notifyer V2</h1>
+        <p>OneNote Push &amp; Deep-Link</p>
+      </div>
+    </div>
+
+    <div class="api-config">
+      <label for="api-base">Backend API Endpoint</label>
+      <input id="api-base" type="url" placeholder="https://your-api-id.execute-api.ap-southeast-2.amazonaws.com" />
+    </div>
+
+    <!-- Step 1: Microsoft Account Binding -->
+    <div class="section">
+      <span id="auth-badge" class="badge">1. Microsoft Account</span>
+      <p style="font-size: 0.875rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Sign in with your Microsoft account so scheduled cron jobs can read your OneNote sections.
+      </p>
+      <button id="btn-login" class="primary">Sign in with Microsoft</button>
+    </div>
+
+    <!-- Step 2: Device Web Push Subscription -->
+    <div class="section">
+      <span id="push-badge" class="badge">2. Device Push Notifications</span>
+      <p style="font-size: 0.875rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Subscribe this browser/device to receive scheduled reminders that open directly in native OneNote.
+      </p>
+      <button id="btn-subscribe" class="primary">Subscribe This Device</button>
+      <button id="btn-test" class="secondary" disabled>Send Test Reminder</button>
+    </div>
+
+    <!-- Mobile Install Prompt -->
+    <div id="install-banner" class="nudge-banner">
+      <strong>📲 Add to Home Screen</strong>
+      <p style="margin: 0.35rem 0;">Install Notifyer on your phone for quick access and reliable background push delivery.</p>
+      <button id="btn-install" class="secondary">Add Notifyer to Home Screen</button>
+    </div>
+
+    <!-- Desktop Enrollment Nudge (shown on mobile after subscribing) -->
+    <div id="desktop-nudge" class="nudge-banner">
+      <strong>💻 Subscribed on mobile!</strong>
+      <p style="margin-top: 0.25rem;">
+        Open this page on your Mac or PC to enroll your workstation and receive reminders at your desk too.
+      </p>
+    </div>
+
+    <div id="status-log" class="status-log">Ready.</div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
