@@ -1,13 +1,14 @@
 # Reference: https://www.serverless.com/framework/docs/providers/aws/guide/serverless.yml/
 
 service: notifyer-cron
-frameworkVersion: '3'
+org: byronbuckley
+frameworkVersion: '4'
 
 provider:
   name: aws
   runtime: nodejs22.x
   architecture: arm64
-  memorySize: 512 # optional, in MB, default is 1024
+  memorySize: 512
   timeout: 300 # 5 minutes to accommodate device login flow
   stage: ${opt:stage,'dev'}
   region: ap-southeast-2
@@ -15,22 +16,27 @@ provider:
   httpApi:
     cors: true
   environment: ${file(env.yml):${self:provider.stage}}
-  iamRoleStatements:
-    - Effect: "Allow"
-      Action:
-        - dynamodb:GetItem
-        - dynamodb:UpdateItem
-        - dynamodb:PutItem
-      Resource: "arn:aws:dynamodb:*:*:table/${self:provider.environment.DYNAMODB_TABLE}"
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:UpdateItem
+            - dynamodb:PutItem
+          Resource: "arn:aws:dynamodb:*:*:table/${self:provider.environment.DYNAMODB_TABLE}"
+
+build:
+  esbuild:
+    bundle: true
+    minify: false
 
 package:
   individually: true
-  exclude:
-    - .dynamodb/**
-
-plugins:
-  - serverless-webpack
-  - serverless-offline
+  patterns:
+    - '!.dynamodb/**'
+    - '!.env*'
+    - 'tmp/**'
 
 functions:
   app:
@@ -38,14 +44,14 @@ functions:
     events: ${file(events.yml):${self:provider.stage}}
   authLogin:
     handler: handler.authLogin
-    timeout: 30
+    timeout: 29
     events:
       - httpApi:
           path: /auth/login
           method: get
   authCallback:
     handler: handler.authCallback
-    timeout: 30
+    timeout: 29
     events:
       - httpApi:
           path: /auth/callback
@@ -59,7 +65,7 @@ functions:
           method: get
   subscriptions:
     handler: handler.subscriptions
-    timeout: 30
+    timeout: 29
     events:
       - httpApi:
           path: /api/subscriptions
@@ -72,12 +78,8 @@ functions:
           method: delete
   testPush:
     handler: handler.testPush
-    timeout: 30
+    timeout: 29
     events:
       - httpApi:
           path: /api/test-push
           method: post
-
-custom:
-  webpack:
-    includeModules: false
