@@ -1,59 +1,143 @@
+# Notifyer V2
 
-# What is this?
+A serverless personal reminder and inspiration engine that pulls notes from **Microsoft OneNote** on timezone-aware schedules and dispatches them via:
+1. **Web Push (PWA)** — for personal reminders on mobile and desktop that **deep-link directly into the native Microsoft OneNote app** (`onenote:` URI scheme).
+2. **Telegram Channels** — for shared channels (such as `@PnBCoupleSkills` and `@nyammingz` recipes) and admin error alerts (`@notifyer_quotes_dev`).
 
-A cron job that calls an AWS Lambda function.
+> Looking for what changed recently or where you left off? Check **[CHANGELOG.md](./CHANGELOG.md)**.
 
-# What does it do?
+---
 
-It sends a random inspirational quote twice a day.
+## Architecture
 
-# Aren't there a million apps for that?
+```mermaid
+flowchart TB
+  subgraph AWS["AWS Cloud (ap-southeast-2)"]
+    EB["EventBridge Scheduler<br/>(timezone: Australia/Sydney)"]
+    APIGW["API Gateway HTTP API<br/>(/auth/*, /api/*)"]
 
-Maybe, but this one retrieves the quotes from my personal repository of notes stored in Microsoft OneNote.
+    subgraph Lambda["AWS Lambda (Node.js 22 • arm64)"]
+      Handler["handler.js<br/>(Cron & HTTP Entrypoints)"]
+      Auth["lib/auth.js<br/>(MSAL OAuth2 PKCE & Silent Refresh)"]
+      OneNote["lib/onenote.js + graph-onenote-service.js<br/>(Microsoft Graph SDK)"]
+      Notify["lib/notify.js<br/>(Dual Dispatcher)"]
+      Push["lib/push.js<br/>(Web Push VAPID + 410 Auto-Prune)"]
+    end
 
-# How does it work?
+    DDB[("DynamoDB (notifyer-store)<br/>• MSAL token cache<br/>• PKCE auth state<br/>• push_subscriptions[]<br/>• recentNoteIds / counts")]
+    SSM[("SSM Parameter Store<br/>• /notifyer-client-id<br/>• /notifyer-telegram-bot-token<br/>• /notifyer-vapid-public-key<br/>• /notifyer-vapid-private-key<br/>• /notifyer-vapid-subject")]
+  end
 
-![Notifyer (1)](https://user-images.githubusercontent.com/3874813/99929945-5988f880-2da3-11eb-9c5e-d892b7ff4cee.png)
+  subgraph Microsoft["Microsoft Cloud"]
+    Entra["Microsoft Entra ID<br/>(OAuth 2.0 / PKCE)"]
+    Graph["Microsoft Graph API<br/>(/me/onenote/sections & pages)"]
+    NativeOneNote["Native Microsoft OneNote App<br/>(iOS / Android / macOS / Windows)"]
+  end
 
-# What's your stack?
+  subgraph Clients["Subscribed Destinations"]
+    PWA["Notifyer V2 PWA<br/>(Service Worker sw.js)"]
+    TG["Telegram Bot API<br/>(@PnBCoupleSkills, @nyammingz,<br/>@notifyer_quotes_dev)"]
+  end
 
-The service depends on the [Pushbullet API][2] and [MS Graph API][1] node library which streamlines the development process. It was scaffolded with the Serverless NodeJS template and uses the following AWS services:
+  EB -->|"Scheduled Event<br/>(onenoteSettings + messageSettings)"| Handler
+  APIGW -->|"HTTP Requests"| Handler
+  SSM -.->|"Injected at Deploy/Runtime"| Lambda
+  Handler <--> DDB
 
-- Lambda
-- EventBridge
-- DynamoDB
-- Parameter Store
+  Handler --> Auth
+  Auth <-->|"PKCE Code Exchange &<br/>Silent Token Refresh"| Entra
+  Handler --> OneNote
+  OneNote <-->|"Fetch Section Pages,<br/>Previews & Images"| Graph
 
-# ToDo
+  Handler --> Notify
+  Notify -->|"sendWithPush: true"| Push
+  Notify -->|"sendWithTelegram: true<br/>or Admin Error Alert"| TG
 
-[Project Board on Github][4]
+  Push -->|"RFC 8292 Web Push<br/>(title, body, oneNoteClientUrl)"| PWA
+  PWA -->|"notificationclick →<br/>clients.openWindow('onenote:...')"| NativeOneNote
+  PWA <-->|"1. Sign in (/auth/login)<br/>2. Subscribe (/api/subscriptions)"| APIGW
+```
 
-# Demo
+---
 
-![Notifyer Documentation](https://user-images.githubusercontent.com/3874813/99654228-20ecd480-2aae-11eb-9c53-1bb0c50dcdfa.png)
+## Tech Stack
 
+- **Runtime**: AWS Lambda (`nodejs22.x`, `arm64` Graviton2)
+- **Framework & Bundler**: Serverless Framework v4 with native `esbuild`
+- **Scheduling**: Amazon EventBridge Scheduler (`method: scheduler`, `timezone: Australia/Sydney`)
+- **Database & Secrets**: Amazon DynamoDB (`@aws-sdk/lib-dynamodb` v3) & AWS Systems Manager (SSM) Parameter Store
+- **Authentication & OneNote**: `@azure/msal-node` (OAuth 2.0 Authorization Code + PKCE) & `@microsoft/microsoft-graph-client`
+- **Notifications**: `web-push` (VAPID Web Push) + Telegram Bot API (`superagent`, `telegram-format`)
+- **Frontend**: Vanilla ES Modules Progressive Web App (`pwa/`) with Service Worker (`pwa/sw.js`)
 
-# Setup Git
+---
 
-- [Configure auth so you can push](https://docs.github.com/en/get-started/getting-started-with-git/caching-your-github-credentials-in-git#github-cli)
-- [Configure private email](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address)
+## Project Structure
 
+```text
+├── handler.js                     # Lambda entrypoints (cron `app` + HTTP `/auth/*` & `/api/*`)
+├── serverless.yml                 # Serverless v4 service, IAM, HTTP routes & esbuild config
+├── events.yml                     # EventBridge Scheduler cron definitions (Australia/Sydney)
+├── env.yml                        # Stage environment variables & SSM Parameter Store mappings
+├── db/
+│   └── persist.js                 # DynamoDB v3 persistence + push_subscriptions helpers
+├── lib/
+│   ├── auth.js                    # MSAL OAuth2 PKCE web login, silent token refresh & Device Code fallback
+│   ├── onenote.js                 # Random & day-seeded sequential note selection + repeat tracking
+│   ├── graph-onenote-service.js   # Microsoft Graph SDK service wrapper for OneNote APIs
+│   ├── notify.js                  # Dual dispatcher (`dispatchNote`: Web Push + Telegram)
+│   ├── push.js                    # VAPID Web Push broadcaster & expired subscription (404/410) pruner
+│   ├── markdown.js                # OneNote HTML to Telegram MarkdownV2 converter
+│   └── __tests__/                 # Jest unit & end-to-end smoke test suites
+├── pwa/
+│   ├── index.html                 # Installable PWA UI (Microsoft Sign-In, Device Push Subscribe, Test Push)
+│   ├── app.js                     # Browser PushManager registration & install/desktop nudges
+│   ├── sw.js                      # Service Worker handling `push` and `notificationclick` OneNote deep-links
+│   ├── manifest.json              # Web App Manifest
+│   └── icons/                     # Notifyer app icons (512px, 192px, 72px badge)
+└── CHANGELOG.md                   # Chronological release history & "Where We Left Off" status
+```
 
-# Getting Started
+---
 
-- `npm i serverless@2 -g`
-- `npm i`
-- Create a AWS credential profile called `serverless`
-  - Open your credentials file `code ~/.aws/credentials`
-  - If the file doesn't exist or the profile is empty, follow the instructions on how to [Setup AWS Profile][5]
-- create `tmp/cache.json` folder in the root folder
+## Required AWS SSM Parameters (`ap-southeast-2`)
 
-# Try the Mac App
+All secrets and configuration values are pulled from AWS Systems Manager Parameter Store via `env.yml`. Ensure these parameters exist before deploying:
 
-Download [Notifyer for MacOS][3].
+| SSM Parameter Name | Type | Description |
+| :--- | :--- | :--- |
+| `/notifyer-client-id` | `String` | Microsoft Entra App Registration Client ID |
+| `/notifyer-telegram-bot-token` | `String` | Telegram Bot Token from `@BotFather` |
+| `/notifyer-vapid-public-key` | `String` | VAPID Public Key (generated via `npx web-push generate-vapid-keys`) |
+| `/notifyer-vapid-private-key` | `SecureString` | VAPID Private Key |
+| `/notifyer-vapid-subject` | `SecureString` | RFC 8292 contact URI (`mailto:you@domain.com` or `https://` PWA origin) |
+| `/notifyer-oauth-redirect-uri` | `String` | Full callback URL (`https://<api-id>.execute-api.ap-southeast-2.amazonaws.com/auth/callback`) |
 
-[1]: https://www.npmjs.com/package/@azure/msal-node
-[2]: https://docs.pushbullet.com/#pushbullet-api
-[3]: https://github.com/komplexb/notifyer-electron
-[4]: https://github.com/komplexb/notifyer-cron/projects/1#column-11918290
-[5]: https://www.serverless.com/framework/docs/providers/aws/guide/credentials/#using-aws-access-keys
+> **Fail-Loud Safety**: If any Web Push SSM variable is missing at runtime, Lambda fails fast and sends an alert message to `ADMIN_TELEGRAM_CHANNEL` (`@notifyer_quotes_dev`).
+
+---
+
+## Development & Deployment Commands
+
+```bash
+# Install dependencies (Node.js 22+)
+npm install
+
+# Run the full Jest test suite (9 suites, 56 tests)
+npm test
+
+# Run the cron handler locally once with eventData.json
+npm run app
+
+# Start local API Gateway + Lambda emulation on port 4500
+npm run offline
+
+# Package & validate CloudFormation template locally without deploying
+npx serverless package --stage prod
+
+# Deploy to AWS production (ap-southeast-2)
+npm run deploy
+
+# Tail production Lambda logs
+npm run logs
+```

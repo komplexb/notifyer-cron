@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Keeping Track of Changes (`CHANGELOG.md`)
+
+- **Always update `CHANGELOG.md`** whenever features, infrastructure, or configurations change, including the **"Where We Left Off & Next Actions"** block at the top so infrequent sessions can resume in seconds.
+- See `README.md` for the full Mermaid architecture diagram and SSM Parameter Store reference table.
+
 ## Development Commands
 
 - `npm run dev` - Run app locally with watch mode using test data from eventData.json
