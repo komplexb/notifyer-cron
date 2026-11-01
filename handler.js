@@ -249,9 +249,26 @@ const authCallback = async (event) => {
  * Exposes the VAPID public key for the PWA pushManager.subscribe() call.
  */
 const vapidPublicKey = async () => {
-  return jsonResponse(200, {
-    publicKey: process.env.VAPID_PUBLIC_KEY || "",
-  });
+  try {
+    const publicKey = process.env.VAPID_PUBLIC_KEY;
+    if (!publicKey) {
+      throw new Error(
+        "Missing required SSM/env configuration: VAPID_PUBLIC_KEY (/notifyer-vapid-public-key)"
+      );
+    }
+    return jsonResponse(200, { publicKey });
+  } catch (err) {
+    console.error("vapidPublicKey error:", err);
+    await notify
+      .sendNoteToTelegram(
+        `Web Push Error: ${err.message}`,
+        process.env.ADMIN_TELEGRAM_CHANNEL,
+        null,
+        true
+      )
+      .catch(() => {});
+    return jsonResponse(500, { error: err.message });
+  }
 };
 
 /**
@@ -322,6 +339,14 @@ const testPush = async () => {
     return jsonResponse(200, result);
   } catch (err) {
     console.error("testPush error:", err);
+    await notify
+      .sendNoteToTelegram(
+        `Test Push Error: ${err.message}`,
+        process.env.ADMIN_TELEGRAM_CHANNEL,
+        null,
+        true
+      )
+      .catch(() => {});
     return jsonResponse(500, { error: err.message });
   }
 };

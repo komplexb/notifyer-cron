@@ -16,8 +16,8 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'Notifyer Reminder',
     body: 'Tap to open your note in Microsoft OneNote.',
-    icon: '/icons/icon-192.svg',
-    badge: '/icons/icon-192.svg',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/badge-72.png',
     data: {}
   }
 
@@ -33,8 +33,8 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body,
     tag: payload.tag || 'notifyer-reminder',
-    icon: payload.icon || '/icons/icon-192.svg',
-    badge: payload.badge || '/icons/icon-192.svg',
+    icon: payload.icon || '/icons/icon-192.png',
+    badge: payload.badge || '/icons/badge-72.png',
     data: payload.data || {},
     requireInteraction: false
   }
